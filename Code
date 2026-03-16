@@ -1,0 +1,76 @@
+# load libraries
+library(tidyverse)
+library(readxl)
+library(stringr)
+library(lubridate)
+
+# load data
+transactions <- read_excel("QVI_transaction_data.xlsx")
+customers <- read.csv("QVI_purchase_behaviour.csv")
+
+# check data
+str(transactions)
+str(customers)
+
+# convert date to date format
+transactions$DATE <- as.Date(transactions$DATE, origin = "1899-12-30")
+
+# check for outliers
+summary(transactions$PROD_QTY)
+boxplot(transactions$PROD_QTY)
+
+transactions %>%
+filter(PROD_QTY > 20)
+
+transactions <- transactions %>%
+filter(PROD_QTY <= 20)
+
+# create pack size variable
+transactions$PACK_SIZE <- str_extract(transactions$PROD_NAME, "\\d+")
+transactions$PACK_SIZE <- as.numeric(transactions$PACK_SIZE)
+
+# extract brand name
+transactions$BRAND <- word(transactions$PROD_NAME, 1)
+transactions$BRAND <- recode(transactions$BRAND,
+                             "RED"="RRD",
+                             "SNBTS"="SUNBITES")
+
+# merge both datasets
+data <- transactions %>%
+inner_join(customers, by = "LYLTY_CARD_NBR")
+
+# key metrics
+sum(data$TOT_SALES)
+sum(data$PROD_QTY)
+data <- data %>%
+mutate(price_per_unit = TOT_SALES / PROD_QTY)
+
+# customer segement analysis
+data %>%
+group_by(LIFESTAGE, PREMIUM_CUSTOMER) %>%
+summarise(total_sales = sum(TOT_SALES),
+          total_units = sum(PROD_QTY),
+          transactions = n())
+
+# brand preferences
+data %>%
+group_by(BRAND) %>%
+summarise(total_sales = sum(TOT_SALES),
+          units = sum(PROD_QTY)) %>%
+arrange(desc(total_sales))
+
+# packet size preferences
+data %>%
+group_by(PACK_SIZE) %>%
+summarise(units = sum(PROD_QTY)) %>%
+arrange(desc(units))
+
+# Insights:
+# 1. Certain life stage groups purchase significantly more chips than others
+# 2. Mainstream customers account for the largest share of chip purchases
+# 3. A few brands dominate overall sales
+# 4. Specific pack sizes are much more popular than others
+
+# Recommendations:
+# Target the high-spending segments (e.g., mainstream singles/couples) with promotions 
+# and ensure high-demand pack sizes and brands receive prominent shelf placement to maximize category revenue.
